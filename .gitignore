@@ -1,0 +1,26 @@
+# Arduino build output
+build/
+*.o
+*.elf
+*.hex
+*.bin
+*.eep
+
+# Compiled libraries
+lib/
+libraries/
+
+# Arduino-cli data
+.arduino*/
+arduino-cli.yaml
+
+# OS files
+.DS_Store
+Thumbs.db
+
+# IDE files
+*.swp
+*.swo
+*~
+.vscode/
+.idea/
