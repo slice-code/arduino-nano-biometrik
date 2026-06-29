@@ -4,6 +4,11 @@ STATUS SAAT INI:
 - Koneksi USB Arduino stabil (CH341 di /dev/ttyUSB0)
 - Sensor FPM10A BELUM terdeteksi
 - Kode Arduino sudah pakai HardwareSerial (D0/D1) — solusi paling presisi
+  Alasan: SoftwareSerial/AltSoftSerial adalah "bit-bang" (CPU tiru sinyal serial
+  secara software). Di baud 57600, tiap bit cuma ~17 mikrodetik. Interrupt dari
+  timer/millis() bikin timing berantakan → data korup → sensor tidak merespons.
+  HardwareSerial punya chip UART dedicated di ATmega328P yang sampling sinyal
+  presisi tanpa ganggu interrupt → jauh lebih andal di baud tinggi.
 - check_sensor.py sudah diubah ke baud 57600
 
 WIRING YANG HARUS DIPASANG:
