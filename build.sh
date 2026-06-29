@@ -7,7 +7,7 @@
 set -e
 
 SKETCH="arduino-nano-biometrik.ino"
-FQBN="arduino:avr:nano"
+FQBN="arduino:avr:nano:cpu=atmega328old"
 
 # Detect port (auto if only one board connected)
 PORT=$(arduino-cli board list | grep -oP '/dev/tty\S+' | head -1)

@@ -16,8 +16,8 @@
  *
  * Wiring (FPM10A → Arduino Nano):
  *   VCC (Merah)   → 3.3V      (suplai daya sensor, HARUS 3.3V)
- *   TX  (Kuning)  → D2        (data dari sensor ke Arduino)
- *   RX  (Hijau)   → D3        (data dari Arduino ke sensor)
+ *   TX  (Kuning)  → A2        (data dari sensor ke Arduino)
+ *   RX  (Hijau)   → A3        (data dari Arduino ke sensor)
  *   GND (Hitam)   → GND       (ground bersama)
  *
  * Library yang dibutuhkan:
@@ -40,66 +40,53 @@
 // ---------------------------------------------------------------------------
 
 #include <Adafruit_Fingerprint.h>  // Library komunikasi sensor FPM10A
-#include <SoftwareSerial.h>        // Library serial software (pin bebas)
 
-// Pin yang digunakan untuk komunikasi serial dengan sensor FPM10A
-// D2 sebagai RX (menerima data dari TX sensor)
-// D3 sebagai TX (mengirim data ke RX sensor)
-#define FPM_RX  2
-#define FPM_TX  3
-#define FPM_BAUD 57600              // Baudrate default sensor FPM10A
+/*
+ * Sensor terhubung ke HardwareSerial D0 (RX), D1 (TX)
+ * PENTING: Cabut sensor dari D0/D1 saat upload!
+ *          Pasang kembali setelah upload selesai.
+ */
+#define FPM_BAUD 57600
 
 // ---------------------------------------------------------------------------
 // OBJEK GLOBAL
 // ---------------------------------------------------------------------------
 
-// Membuat jalur komunikasi serial software pada pin D2 dan D3
-SoftwareSerial fpmSerial(FPM_RX, FPM_TX);
-
-// Objek sensor sidik jari, semua perintah ke sensor melalui objek ini
-Adafruit_Fingerprint finger = Adafruit_Fingerprint(&fpmSerial);
+Adafruit_Fingerprint finger = Adafruit_Fingerprint(&Serial);
 
 // Variabel global untuk menyimpan ID sidik jari saat enroll
-int fingerprintID = 0;
+uint8_t id;
 
 // =====================================================================
 // SETUP - Inisialisasi Awal
 // =====================================================================
 void setup() {
-  // Inisialisasi komunikasi serial ke komputer (USB)
-  // Baudrate 9600 adalah standar Serial Monitor Arduino
-  Serial.begin(9600);
+  Serial.begin(57600);
+  delay(1000);
 
-  // Tunggu sampai koneksi serial benar-benar siap
-  // (penting untuk board native USB, tidak masalah untuk Nano)
-  while (!Serial);
+  Serial.println(F("\n=== FPM10A Biometric Reader (HardwareSerial D0/D1) ==="));
 
-  // Inisialisasi komunikasi dengan sensor FPM10A
-  // Baudrate sensor biasanya 57600 (default pabrik)
-  finger.begin(FPM_BAUD);
-  delay(250);  // Jeda singkat agar sensor stabil setelah inisialisasi
+  finger.begin(57600);
+  delay(500);
 
-  Serial.println(F("\n=== FPM10A Biometric Reader ==="));
-
-  // Verifikasi koneksi ke sensor dengan mengirim password default (0x00000000)
-  // Jika gagal, kemungkinan wiring salah atau sensor rusak/tidak terhubung
   if (finger.verifyPassword()) {
-    Serial.println(F("Sensor OK | Fingerprint sensor terdeteksi"));
+    Serial.println(F("Sensor OK at 57600!"));
   } else {
-    // Sensor tidak merespon → tampilkan petunjuk wiring
-    Serial.println(F("ERROR: Sensor tidak ditemukan!"));
-    Serial.println(F("Periksa wiring: VCC→3.3V, TX→D2, RX→D3, GND→GND"));
-    while (1) { delay(1000); }  // Hentikan program (infinite loop)
+    Serial.println(F("Did not find fingerprint sensor :("));
+    while (1) { delay(1); }
   }
 
-  // Ambil jumlah template sidik jari yang sudah tersimpan di sensor
+  Serial.println(F("Reading sensor parameters"));
+  finger.getParameters();
   finger.getTemplateCount();
-  if (finger.templateCount == 0) {
-    Serial.println(F("Belum ada sidik jari tersimpan."));
-  } else {
-    Serial.print(F("Jumlah sidik jari tersimpan: "));
-    Serial.println(finger.templateCount);
-  }
+  Serial.print(F("Status: 0x")); Serial.println(finger.status_reg, HEX);
+  Serial.print(F("Sys ID: 0x")); Serial.println(finger.system_id, HEX);
+  Serial.print(F("Capacity: ")); Serial.println(finger.capacity);
+  Serial.print(F("Security level: ")); Serial.println(finger.security_level);
+  Serial.print(F("Device address: ")); Serial.println(finger.device_addr, HEX);
+  Serial.print(F("Packet len: ")); Serial.println(finger.packet_len);
+  Serial.print(F("Baud rate: ")); Serial.println(finger.baud_rate);
+  Serial.print(F("Total finger prints stored: ")); Serial.println(finger.templateCount);
 
   // Tampilkan menu perintah yang tersedia
   Serial.println(F("\nPerintah: e=enroll | m=match | d=delete | l=list"));
@@ -146,16 +133,16 @@ void enrollFingerprint() {
 
   // Minta user memasukkan ID untuk sidik jari yang akan didaftarkan
   // ID valid: 1 sampai 127 (kapasitas maksimum FPM10A)
-  fingerprintID = -1;
-  while (fingerprintID < 1 || fingerprintID > 127) {
+  id = 0;
+  while (id < 1 || id > 127) {
     Serial.print(F("Masukkan ID (1-127): "));
-    fingerprintID = readNumber();       // Baca angka dari Serial Monitor
+    id = readNumber();
   }
 
   // Cek apakah ID yang dipilih sudah terpakai
   // loadModel() mencoba memuat template dari ID tersebut
-  if (finger.loadModel(fingerprintID) == FINGERPRINT_OK) {
-    Serial.print(F("ID #")); Serial.print(fingerprintID);
+  if (finger.loadModel(id) == FINGERPRINT_OK) {
+    Serial.print(F("ID #")); Serial.print(id);
     Serial.println(F(" sudah terpakai. Hapus dulu (d) atau pilih ID lain."));
     return;  // Batalkan enroll, ID sudah ada isinya
   }
@@ -184,14 +171,14 @@ void enrollFingerprint() {
 
   // --- Langkah 5: Simpan model ke database sensor ---
   // Template disimpan di memori internal FPM10A pada ID yang dipilih
-  if (finger.storeModel(fingerprintID) != FINGERPRINT_OK) {
+  if (finger.storeModel(id) != FINGERPRINT_OK) {
     Serial.println(F("Gagal menyimpan sidik jari."));
     return;
   }
 
   // Enroll berhasil!
   Serial.print(F("BERHASIL! Sidik jari tersimpan di ID #"));
-  Serial.println(fingerprintID);
+  Serial.println(id);
 }
 
 /*
@@ -313,21 +300,13 @@ void listFingerprints() {
 // =====================================================================
 // UTILITY - Baca Angka dari Serial Monitor
 // =====================================================================
-int readNumber() {
-  // Tunggu sampai ada data masuk dari Serial Monitor
-  while (!Serial.available());
+uint8_t readNumber() {
+  uint8_t num = 0;
 
-  // parseInt() membaca karakter numerik dan mengonversi jadi integer
-  // Membaca sampai ditemukan karakter non-angka atau timeout 1 detik
-  int num = Serial.parseInt();
-
-  // Bersihkan sisa karakter di buffer serial
-  while (Serial.available()) Serial.read();
-
-  // parseInt() mengembalikan 0 jika tidak ada angka valid atau timeout
-  if (num == 0) {
-    Serial.println(F("Input angka tidak valid."));
-    return -1;
+  while (num == 0) {
+    while (!Serial.available());
+    num = Serial.parseInt();
+    while (Serial.available()) Serial.read();
   }
   return num;
 }

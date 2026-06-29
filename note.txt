@@ -1,0 +1,45 @@
+=== CATATAN DEBUG SENSOR FPM10A - 29 Juni 2026 ===
+
+STATUS SAAT INI:
+- Koneksi USB Arduino stabil (CH341 di /dev/ttyUSB0)
+- Sensor FPM10A BELUM terdeteksi
+- Kode Arduino sudah pakai HardwareSerial (D0/D1) — solusi paling presisi
+- check_sensor.py sudah diubah ke baud 57600
+
+WIRING YANG HARUS DIPASANG:
+  FPM10A                      Arduino Nano
+  ─────────────────────────────────────────
+  VCC  (Merah)        →       3.3V
+  TX   (Kuning)       →       RX0  (pin D0)
+  RX   (Hijau)        →       TX0  (pin D1)
+  GND  (Hitam)        →       GND
+
+PENTING UNTUK UPLOAD ULANG:
+  Cabut sensor dari RX0/TX0 sebelum upload!
+  Setelah upload selesai, pasang kembali.
+  (Karena D0/D1 dipakai bareng sama chip USB CH340)
+
+LANGKAH BESOK:
+  1. Pasang wiring sesuai tabel di atas
+  2. Jalankan: python3 check_sensor.py
+  3. Kalau masih gagal, kemungkinan sensor perlu voltage divider:
+     D1(TX0) ---[1kΩ]---┬--- RX sensor (Hijau)
+                        │
+                      [2kΩ]
+                        │
+                       GND
+
+  4. Kalau pakai divider masih gagal → sensor kemungkinan rusak
+
+YANG SUDAH DICOBA & GAGAL:
+  - SoftwareSerial D2/D3  : semua baud rate gagal
+  - SoftwareSerial D4/D5  : semua baud rate gagal
+  - AltSoftSerial D8/D9   : semua baud rate gagal
+  - Tukar kabel TX/RX     : gagal
+  - VCC ke 5V             : sensor mati (hanya support 3.3V)
+  - Baud 9600,19200,38400,57600,115200 : semua gagal
+  - Clean build + clear cache : tetap gagal
+
+FILE YANG SUDAH DIMODIFIKASI:
+  - arduino-nano-biometrik.ino : pakai HardwareSerial (D0/D1), baud 57600
+  - check_sensor.py            : BAUD diubah ke 57600
